@@ -12,6 +12,15 @@ const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.ap
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 let tm;function toast(m,back){const t=$("toast");t.firstElementChild.textContent=m;undo=back||null;t.lastElementChild.hidden=!back;t.hidden=false;clearTimeout(tm);tm=setTimeout(()=>t.hidden=true,back?7000:4500)}
 $("toast").lastElementChild.onclick=()=>{undo?.();undo=null;$("toast").hidden=true};
+const SH="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v8h14v-8";
+// Abre o menu de compartilhar do celular; onde não existe, copia o texto.
+async function share(ls,name){
+  if(!ls.length)return;const one=ls.length===1,l=ls[0],nt=x=>x.t&&x.t!==hostOf(x.u)&&x.t!==x.u;
+  const text=one?(nt(l)?l.t+"\n":"")+l.u:name+"\n\n"+ls.map((x,i)=>`${i+1}. ${nt(x)?x.t+"\n":""}${x.u}`).join("\n\n");
+  if(navigator.share)try{return await navigator.share({title:one?l.t:name,text})}catch(e){if(e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(text);toast(one?"Link copiado":ls.length+" links copiados")}catch{toast("Não consegui compartilhar neste navegador.")}
+}
+const shBtn=(label,fn)=>{const b=el("button",{className:"ic sh",innerHTML:svg(SH),onclick:fn});b.setAttribute("aria-label",label);return b};
 const shown=()=>{const q=norm($("q").value.trim());return S.links.filter(l=>(cat==="Todos"||(cat==="Favoritos"?l.f:l.c===cat))&&(!q||norm(l.t+" "+l.u+" "+l.c).includes(q)))};
 function draw(){
   const n={};S.links.forEach(l=>n[l.c]=(n[l.c]||0)+1);const fav=S.links.filter(l=>l.f).length;
@@ -20,11 +29,12 @@ function draw(){
   $("chips").replaceChildren(...[["Todos",S.links.length],...(fav?[["Favoritos",fav]]:[]),...cats().filter(c=>n[c]).map(c=>[c,n[c]])].map(([c,k])=>{const b=el("button",{textContent:`${c} ${k}`,onclick:()=>{cat=c;draw()}});b.setAttribute("aria-pressed",c===cat);return b}));
   $("chips").scrollLeft=x;$("chips").hidden=document.querySelector(".tools").hidden=!S.links.length;
   const L=shown(),by=Object.groupBy?Object.groupBy(L,l=>l.c):L.reduce((a,l)=>((a[l.c]??=[]).push(l),a),{});
-  $("empty").hidden=!!L.length;
+  $("empty").hidden=!!L.length;$("shl").disabled=!L.length;
   $("et").textContent=S.links.length?"Nada encontrado":"Nenhum link guardado ainda";
   $("ep").textContent=S.links.length?"Tente outra palavra ou outra categoria.":"Cole um ou vários links ali em cima e toque em Guardar links. Cada um vai para a categoria dele, e vídeos e músicas tocam aqui mesmo.";
   $("list").replaceChildren(...cats().filter(c=>by[c]).map(c=>{
     const pl=by[c].filter(l=>player(l.u)),h=el("h2",{},el("span",{className:"tab"}),c);
+    h.append(shBtn("Compartilhar "+c,()=>share(by[c],c)));
     if(pl.length>1)h.append(el("button",{textContent:"Tocar tudo",onclick:()=>play(pl[0],pl)}));
     const s=el("section",{},h,el("ul",{},...by[c].map(l=>item(l,pl))));s.style.setProperty("--c",color(c));return s}));
 }
@@ -36,7 +46,7 @@ function item(l,pl){
   const f=el("button",{className:"ic"+(l.f?" fav":""),innerHTML:svg("M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4 6.4 20.4l1.1-6.3L3 9.7l6.2-.9z"),onclick:()=>{l.f=!l.f;save();draw()}});
   f.setAttribute("aria-label",l.f?"Tirar dos favoritos":"Favoritar");
   const e=el("button",{className:"ic",innerHTML:svg("M4 20l1-5L16 4l4 4L9 19z"),onclick:()=>openEdit(l)});e.setAttribute("aria-label","Editar");
-  return el("li",{className:l===cur?"on":""},go,f,e);
+  return el("li",{className:l===cur?"on":""},go,shBtn("Compartilhar",()=>share([l],l.t)),f,e);
 }
 function play(l,q){
   const p=player(l.u,location.hostname);if(!p)return;cur=l;queue=q||[l];ended=false;
@@ -49,6 +59,8 @@ function play(l,q){
 }
 const step=d=>{const n=queue[queue.indexOf(cur)+d];if(n)play(n,queue)};
 const stop=()=>{$("stage").replaceChildren();$("dock").hidden=true;cur=null;draw()};
+$("shn").innerHTML=svg(SH);$("shn").onclick=()=>cur&&share([cur],cur.t);
+$("shl").onclick=()=>share(shown(),cat==="Todos"?"Meus links":cat);
 $("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);$("close").onclick=stop;
 addEventListener("message",e=>{
   if(e.origin!=="https://www.youtube.com"||e.source!==$("stage").firstElementChild?.contentWindow)return;
