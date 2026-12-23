@@ -2,7 +2,7 @@
 const $=i=>document.getElementById(i),KEY="meus-links-v1";
 const COL=["#d6336c","#1f8a4c","#7a3fd1","#d9580d","#0b7fab","#4a5d78","#b8860b","#2f55d4","#a3262a","#0a857a","#6a6f2a","#e02f2f","#b0379f","#7b6a82"];
 let S={links:[],learned:{},cats:[]},cat="Todos",cur=null,queue=[],undo=null,edit=null,ended=false;
-const clean=o=>({links:(Array.isArray(o?.links)?o.links:[]).filter(l=>l&&typeof l.u==="string"&&/^https?:\/\//i.test(l.u)).map(l=>({u:l.u,t:String(l.t||l.u),c:String(l.c||"Outros"),m:!!l.m,f:!!l.f,ok:!!l.ok,own:!!l.own,d:+l.d||0})),
+const clean=o=>({links:(Array.isArray(o?.links)?o.links:[]).filter(l=>l&&typeof l.u==="string"&&/^https?:\/\//i.test(l.u)).map(l=>({u:l.u,t:String(l.t||l.u),c:String(l.c||"Outros"),m:!!l.m,f:!!l.f,ok:!!l.ok,own:!!l.own,sk:!!l.sk,n:String(l.n||""),d:+l.d||0})),
   learned:Object.fromEntries(Object.entries(o?.learned||{}).map(([k,v])=>[k,String(v)])),cats:(Array.isArray(o?.cats)?o.cats:[]).map(String)});
 try{S=clean(JSON.parse(localStorage.getItem(KEY)||"{}"))}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{toast("Não consegui salvar neste navegador. Baixe um backup.")}};
@@ -21,12 +21,15 @@ async function share(ls,name){
   try{await navigator.clipboard.writeText(text);toast(one?"Link copiado":ls.length+" links copiados")}catch{toast("Não consegui compartilhar neste navegador.")}
 }
 const shBtn=(label,fn)=>{const b=el("button",{className:"ic sh",innerHTML:svg(SH),onclick:fn});b.setAttribute("aria-label",label);return b};
-const shown=()=>{const q=norm($("q").value.trim());return S.links.filter(l=>(cat==="Todos"||(cat==="Favoritos"?l.f:l.c===cat))&&(!q||norm(l.t+" "+l.u+" "+l.c).includes(q)))};
+// Links que ficaram só com o nome do site
+const bare=l=>!l.own&&!l.sk&&l.t===hostOf(l.u)&&!player(l.u)?.src.includes("youtube.com")&&(!canTitle(l.u)||l.ok);
+const shown=()=>{const q=norm($("q").value.trim());return S.links.filter(l=>(cat==="Todos"||(cat==="Favoritos"?l.f:l.c===cat))&&(!q||norm(l.t+" "+l.u+" "+l.c+" "+l.n).includes(q)))};
 function draw(){
   const n={};S.links.forEach(l=>n[l.c]=(n[l.c]||0)+1);const fav=S.links.filter(l=>l.f).length;
   if(cat!=="Todos"&&!(cat==="Favoritos"?fav:n[cat]))cat="Todos";
   const x=$("chips").scrollLeft;
   $("chips").replaceChildren(...[["Todos",S.links.length],...(fav?[["Favoritos",fav]]:[]),...cats().filter(c=>n[c]).map(c=>[c,n[c]])].map(([c,k])=>{const b=el("button",{textContent:`${c} ${k}`,onclick:()=>{cat=c;draw()}});b.setAttribute("aria-pressed",c===cat);return b}));
+  const nb=S.links.filter(bare).length;if(nb)$("chips").firstElementChild.after(el("button",{textContent:"Sem descrição "+nb,onclick:()=>ask(S.links.filter(bare))}));
   $("chips").scrollLeft=x;$("chips").hidden=document.querySelector(".tools").hidden=!S.links.length;
   const L=shown(),by=Object.groupBy?Object.groupBy(L,l=>l.c):L.reduce((a,l)=>((a[l.c]??=[]).push(l),a),{});
   $("empty").hidden=!!L.length;$("shl").disabled=!L.length;
@@ -70,12 +73,28 @@ addEventListener("message",e=>{
 });
 function addText(txt){
   const us=extract(txt);if(!us.length){toast("Não achei nenhum link nesse texto.");return false}
-  const have=new Set(S.links.map(l=>l.u)),nw=us.filter(u=>!have.has(u)).map((u,i)=>{const t=guessTitle(u);return{u,t,c:classify(u,t,S.learned),m:false,f:false,ok:false,own:false,d:Date.now()-i}});
+  const extra=us.length===1?besides(txt):"";
+  const have=new Set(S.links.map(l=>l.u)),nw=us.filter(u=>!have.has(u)).map((u,i)=>{const t=extra?headline(extra):guessTitle(u);return{u,t,c:classify(u,extra||t,S.learned),m:false,f:false,ok:false,own:false,sk:false,n:extra,d:Date.now()-i}});
   S.links.unshift(...nw);save();cat="Todos";$("q").value="";draw();titles();
   const r=us.length-nw.length,pl=(n,a,b)=>n+" "+(n===1?a:b);
   toast((nw.length?pl(nw.length,"link guardado","links guardados"):"Nenhum link novo")+(r?`, ${pl(r,"já estava","já estavam")} na lista`:""),nw.length?()=>{S.links=S.links.filter(l=>!nw.includes(l));if(nw.includes(cur))stop();save();draw()}:null);
+  const b=nw.filter(bare);if(b.length&&b.length<=3)ask(b);
   return true;
 }
+let askQ=[],askC="",askM=false;
+const chips=()=>$("ac").replaceChildren(...cats().map(c=>{const b=el("button",{type:"button",textContent:c,onclick:()=>{askC=c;askM=true;chips()}});b.setAttribute("aria-pressed",c===askC);return b}));
+function ask(q){
+  askQ=q;const l=q[0];if(!l)return;askC=l.c;askM=false;
+  $("ah").textContent="Abrir em "+hostOf(l.u);$("ah").href=l.u;$("an").textContent=q.length>1?`Faltam ${q.length}`:"";$("at").value="";chips();$("ask").returnValue="";$("ask").showModal();$("ask").scrollTop=0;
+}
+$("at").oninput=()=>{if(!askM&&askQ[0]){askC=classify(askQ[0].u,$("at").value,S.learned);chips()}};
+$("ap").onclick=async()=>{try{$("at").value=await navigator.clipboard.readText();$("at").oninput()}catch{$("at").focus()}};
+$("ask").onclose=()=>{
+  const l=askQ[0];if($("ask").returnValue!=="ok"||!l){askQ=[];return}
+  const s=besides($("at").value)||$("at").value.trim().slice(0,2000);if(s){l.t=headline(s);l.n=s;l.own=true}else l.sk=true;
+  if(askM||s){l.c=askC;l.m=askM}
+  save();draw();ask(askQ.slice(1));
+};
 let busy=false;async function titles(){
   if(busy)return;busy=true;
   for(const l of S.links.filter(l=>!l.ok&&!l.own&&canTitle(l.u))){

@@ -31,6 +31,15 @@ function extract(text){
   }
   return [...new Set(out)];
 }
+// Texto que veio junto com o link (legenda, título), sem frases prontas de compartilhar.
+function besides(text){
+  const seen=new Set();
+  return String(text).replace(/(?:https?:\/\/|www\.)\S+/gi," ").split("\n").map(s=>s.replace(/\s+/g," ").trim()).filter(s=>{
+    const k=norm(s).replace(/[^a-z0-9 ]/g,"").trim();
+    if(k.length<4||seen.has(k)||/^(facebook|instagram|tiktok|threads|reddit|pinterest|x|link|video|reel|(veja|confira|olha|assista)( so)?( isso| isto| (est[ea]|ess[ea]|o|a) (video|reel|post|publicacao|foto|link))?( (no|do) (facebook|instagram|tiktok))?|(check out|watch|see) this( \w+)?( on \w+)?)$/.test(k))return false;
+    seen.add(k);return true}).join("\n").slice(0,2000);
+}
+const headline=s=>{const l=s.split("\n")[0];return l.length>140?l.slice(0,138).replace(/\s+\S*$/,"")+"…":l};
 const SHARED=["Vídeos","Redes sociais"];
 function classify(url,title,learned={}){
   const h=hostOf(url);if(learned[h])return learned[h];
@@ -80,4 +89,4 @@ function player(url,here="localhost"){
   if(h==="drive.google.com"&&(m=p.match(/\/file\/d\/([\w-]+)/)))return f(`https://drive.google.com/file/d/${m[1]}/preview`);
   return null;
 }
-if(typeof module!=="undefined")module.exports={extract,classify,guessTitle,player,ytId};
+if(typeof module!=="undefined")module.exports={besides,headline,extract,classify,guessTitle,player,ytId};
