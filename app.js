@@ -107,7 +107,7 @@ $("add").onclick=()=>{if(addText($("box").value))$("box").value=""};
 $("clip").onclick=async()=>{try{const t=await navigator.clipboard.readText();$("box").value+=($("box").value?"\n":"")+t}catch{$("box").focus();toast("O navegador não deixou. Segure o dedo na caixa e toque em Colar.")}};
 $("q").oninput=draw;
 function openEdit(l){edit=l;$("dt").value=l.t;$("dc").replaceChildren(...cats().map(c=>el("option",{value:c,textContent:c})),el("option",{value:"+",textContent:"Criar nova categoria"}));$("dc").value=l.c;$("nl").hidden=true;$("dn").value="";$("dlg").returnValue="";$("dlg").showModal()}
-$("dc").onchange=()=>{$("nl").hidden=$("dc").value!=="+";if(!$("nl").hidden)$("dn").focus()};
+$("dc").onchange=()=>{$("nl").hidden=$("dc").value!=="+"};
 $("dlg").onclose=()=>{
   const l=edit,v=$("dlg").returnValue;if(!l)return;
   if(v==="del"){const i=S.links.indexOf(l);S.links.splice(i,1);if(l===cur)stop();toast("Link apagado",()=>{S.links.splice(i,0,l);save();draw()})}

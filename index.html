@@ -50,9 +50,9 @@ li.on{background:var(--soft)}
 .ic svg{width:22px;fill:none;stroke:currentColor;stroke-width:2;display:block;margin:auto}.fav svg{fill:#ff6a3d;stroke:#ff6a3d}
 #empty{padding:36px 0;max-width:46ch}#empty h2{font-size:26px;margin:0 0 8px}
 footer{border-top:1px solid var(--line);margin-top:40px;padding:20px 0 90px;color:var(--mut);font-size:14px}
-dialog{border:0;border-radius:16px;padding:20px;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}
+dialog{border:0;border-radius:16px;padding:20px;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}dialog h2:focus{outline:0}dialog::backdrop{background:#0009}
 dialog label{display:block;font-weight:600;margin-bottom:12px}dialog input,dialog select{width:100%;min-height:46px;margin-top:4px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
-#ask{max-height:calc(100dvh - 24px);overflow:auto}#ask h2{margin:0;font-size:24px}#ask p{margin:6px 0 12px}#ask a{color:inherit;font-weight:600}#ask textarea{border:2px solid var(--line);margin-top:4px;font-weight:400}#acl{font-weight:600;margin:16px 0 8px!important}
+#ask{max-height:calc(100dvh - 24px);overflow:auto}#ask h2,#dlg h2{margin:0 0 6px;font-size:24px}#ask p{margin:6px 0 12px}#ask a{color:inherit;font-weight:600}#ask textarea{border:2px solid var(--line);margin-top:4px;font-weight:400}#acl{font-weight:600;margin:16px 0 8px!important}
 #ac{display:flex;flex-wrap:wrap;gap:8px}#ac button{padding:0 12px;font-size:15px}#ac button[aria-pressed=true]{background:#ff6a3d;color:#24122e}#ask .row{position:sticky;bottom:-20px;background:var(--bg);padding:12px 0;margin-bottom:-20px}#ask .row button{flex:1}
 #toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:460px;background:var(--deep);color:#fff;border:1px solid #ffffff40;border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;z-index:9}#toast button{background:#ff6a3d;color:#24122e}
 </style></head><body>
@@ -66,9 +66,9 @@ dialog label{display:block;font-weight:600;margin-bottom:12px}dialog input,dialo
 <div id="empty" hidden><h2 id="et"></h2><p id="ep"></p></div><div id="list"></div></main>
 <footer><div class="w">Os links ficam guardados só neste navegador. Faça backup de vez em quando.
 <div class="row"><button id="exp">Baixar backup</button><button id="imp">Restaurar backup</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></footer>
-<dialog id="dlg"><form method="dialog"><label>Título<input id="dt"></label><label>Categoria<select id="dc"></select></label><label id="nl" hidden>Nome da nova categoria<input id="dn" maxlength="30"></label>
+<dialog id="dlg"><form method="dialog"><h2 tabindex="-1" autofocus>Editar link</h2><label>Título<input id="dt"></label><label>Categoria<select id="dc"></select></label><label id="nl" hidden>Nome da nova categoria<input id="dn" maxlength="30"></label>
 <div class="row"><button class="pri" value="ok">Salvar</button><button value="del">Apagar</button><button value="no">Cancelar</button></div></form></dialog>
-<dialog id="ask"><form method="dialog"><h2>O que é esse link?</h2><p><a id="ah" target="_blank" rel="noopener"></a> <span id="an"></span></p>
+<dialog id="ask"><form method="dialog"><h2 tabindex="-1" autofocus>O que é esse link?</h2><p><a id="ah" target="_blank" rel="noopener"></a> <span id="an"></span></p>
 <label>Descrição<textarea id="at" placeholder="Cole a legenda ou escreva em poucas palavras"></textarea></label>
 <button type="button" id="ap">Colar legenda</button>
 <p id="acl">Categoria</p><div id="ac" role="group" aria-labelledby="acl"></div>
