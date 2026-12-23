@@ -23,7 +23,27 @@ async function share(ls,name){
 const shBtn=(label,fn)=>{const b=el("button",{className:"ic sh",innerHTML:svg(SH),onclick:fn});b.setAttribute("aria-label",label);return b};
 // Links que ficaram só com o nome do site
 const bare=l=>!l.own&&!l.sk&&l.t===hostOf(l.u)&&!player(l.u)?.src.includes("youtube.com")&&(!canTitle(l.u)||l.ok);
-const shown=()=>{const q=norm($("q").value.trim());return S.links.filter(l=>(cat==="Todos"||(cat==="Favoritos"?l.f:l.c===cat))&&(!q||norm(l.t+" "+l.u+" "+l.c+" "+l.n).includes(q)))};
+// Filtros: cada grupo tem uma escolha só, e eles se somam à categoria e à busca.
+const NOF={ver:"",quando:0,site:""};let F={...NOF},ord="novos";
+try{ord=localStorage.getItem(KEY+"-ordem")||ord}catch{}
+const siteOf=l=>{const h=hostOf(l.u);return{"youtu.be":"youtube.com","fb.watch":"facebook.com","vm.tiktok.com":"tiktok.com"}[h]||h};
+const nf=()=>Object.keys(NOF).filter(k=>F[k]!==NOF[k]).length;
+const midnight=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);return+d};
+const pass=l=>(!F.ver||(F.ver==="fav"?l.f:F.ver==="toca"?!!player(l.u):!player(l.u)))&&(!F.quando||l.d>=midnight(F.quando-1))&&(!F.site||siteOf(l)===F.site);
+const sorted=a=>ord==="novos"?a:ord==="antigos"?[...a].reverse():[...a].sort((x,y)=>x.t.localeCompare(y.t,"pt",{sensitivity:"base",numeric:true}));
+function panel(){
+  const pill=(t,on,fn)=>{const b=el("button",{type:"button",textContent:t,onclick:()=>{fn();draw()}});b.setAttribute("aria-pressed",on);return b};
+  const grp=(name,k,o)=>[el("p",{textContent:name}),el("div",{},...o.map(([v,t])=>pill(t,F[k]===v,()=>F[k]=v)))];
+  const h={};S.links.forEach(l=>{const x=siteOf(l);h[x]=(h[x]||0)+1});
+  const top=Object.entries(h).sort((a,b)=>b[1]-a[1]).slice(0,8);if(F.site&&!top.some(x=>x[0]===F.site))top.push([F.site,h[F.site]||0]);
+  $("fp").replaceChildren(
+    ...grp("Mostrar","ver",[["","Todos"],["fav","Favoritos"],["toca","Tocam aqui"],["abre","Abrem no site"]]),
+    ...grp("Guardado","quando",[[0,"Qualquer dia"],[1,"Hoje"],[7,"Últimos 7 dias"],[30,"Últimos 30 dias"]]),
+    ...grp("Site","site",[["","Todos"],...top.map(([x,n])=>[x,`${x} ${n}`])]),
+    el("p",{textContent:"Ordem"}),el("div",{},...[["novos","Mais novos"],["antigos","Mais antigos"],["az","A a Z"]].map(([v,t])=>pill(t,ord===v,()=>{ord=v;try{localStorage.setItem(KEY+"-ordem",v)}catch{}}))),
+    el("div",{className:"end"},el("button",{type:"button",textContent:"Limpar",disabled:!nf(),onclick:()=>{F={...NOF};draw()}}),el("button",{type:"button",className:"pri",textContent:"Ver "+(shown().length===1?"1 link":shown().length+" links"),onclick:()=>$("fb").click()})));
+}
+const shown=()=>{const q=norm($("q").value.trim());return sorted(S.links).filter(l=>pass(l)&&(cat==="Todos"||(cat==="Favoritos"?l.f:l.c===cat))&&(!q||norm(l.t+" "+l.u+" "+l.c+" "+l.n).includes(q)))};
 function draw(){
   const n={};S.links.forEach(l=>n[l.c]=(n[l.c]||0)+1);const fav=S.links.filter(l=>l.f).length;
   if(cat!=="Todos"&&!(cat==="Favoritos"?fav:n[cat]))cat="Todos";
@@ -33,8 +53,9 @@ function draw(){
   $("chips").scrollLeft=x;$("chips").hidden=document.querySelector(".tools").hidden=!S.links.length;
   const L=shown(),by=Object.groupBy?Object.groupBy(L,l=>l.c):L.reduce((a,l)=>((a[l.c]??=[]).push(l),a),{});
   $("empty").hidden=!!L.length;$("shl").disabled=!L.length;
+  $("fb").textContent="Filtrar"+(nf()?" "+nf():"");$("fb").classList.toggle("act",nf()>0);if(!$("fp").hidden)panel();if(!S.links.length)$("fp").hidden=true;
   $("et").textContent=S.links.length?"Nada encontrado":"Nenhum link guardado ainda";
-  $("ep").textContent=S.links.length?"Tente outra palavra ou outra categoria.":"Cole um ou vários links ali em cima e toque em Guardar links. Cada um vai para a categoria dele, e vídeos e músicas tocam aqui mesmo.";
+  $("ep").textContent=S.links.length?nf()?"Tente mudar ou limpar os filtros.":"Tente outra palavra ou outra categoria.":"Cole um ou vários links ali em cima e toque em Guardar links. Cada um vai para a categoria dele, e vídeos e músicas tocam aqui mesmo.";
   $("list").replaceChildren(...cats().filter(c=>by[c]).map(c=>{
     const pl=by[c].filter(l=>player(l.u)),h=el("h2",{},el("span",{className:"tab"}),c);
     h.append(shBtn("Compartilhar "+c,()=>share(by[c],c)));
@@ -63,6 +84,7 @@ function play(l,q){
 const step=d=>{const n=queue[queue.indexOf(cur)+d];if(n)play(n,queue)};
 const stop=()=>{$("stage").replaceChildren();$("dock").hidden=true;cur=null;draw()};
 $("shn").innerHTML=svg(SH);$("shn").onclick=()=>cur&&share([cur],cur.t);
+$("shl").innerHTML=svg(SH);$("fb").onclick=()=>{const o=$("fp").hidden;$("fp").hidden=!o;$("fb").setAttribute("aria-expanded",o);if(o)panel()};
 $("shl").onclick=()=>share(shown(),cat==="Todos"?"Meus links":cat);
 $("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);$("close").onclick=stop;
 addEventListener("message",e=>{
@@ -75,7 +97,7 @@ function addText(txt){
   const us=extract(txt);if(!us.length){toast("Não achei nenhum link nesse texto.");return false}
   const extra=us.length===1?besides(txt):"";
   const have=new Set(S.links.map(l=>l.u)),nw=us.filter(u=>!have.has(u)).map((u,i)=>{const t=extra?headline(extra):guessTitle(u);return{u,t,c:classify(u,extra||t,S.learned),m:false,f:false,ok:false,own:false,sk:false,n:extra,d:Date.now()-i}});
-  S.links.unshift(...nw);save();cat="Todos";$("q").value="";draw();titles();
+  S.links.unshift(...nw);save();cat="Todos";F={...NOF};$("q").value="";draw();titles();
   const r=us.length-nw.length,pl=(n,a,b)=>n+" "+(n===1?a:b);
   toast((nw.length?pl(nw.length,"link guardado","links guardados"):"Nenhum link novo")+(r?`, ${pl(r,"já estava","já estavam")} na lista`:""),nw.length?()=>{S.links=S.links.filter(l=>!nw.includes(l));if(nw.includes(cur))stop();save();draw()}:null);
   const b=nw.filter(bare);if(b.length&&b.length<=3)ask(b);

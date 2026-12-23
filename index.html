@@ -34,6 +34,10 @@ textarea{display:block;width:100%;min-height:92px;padding:12px;border:0;border-r
 #chips button[aria-pressed=true]{background:var(--deep);color:#fff}
 @media(prefers-color-scheme:dark){#chips button[aria-pressed=true]{background:#fff;color:#24122e}}
 .tools{display:flex;gap:10px}.tools input{flex:1;width:100%;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+.tools button{flex:none}.sq{width:44px;padding:0}.sq svg{width:22px;fill:none;stroke:currentColor;stroke-width:2;display:block;margin:auto}
+#fb.act,#fp [aria-pressed=true]{background:#ff6a3d;color:#24122e}
+#fp{border:2px solid var(--line);border-radius:14px;padding:4px 14px 14px;margin-top:10px}#fp p{margin:12px 0 6px;font-weight:600}
+#fp div{display:flex;flex-wrap:wrap;gap:8px}#fp button{border-radius:99px;padding:0 14px;font-size:15px}#fp .end{margin-top:16px}#fp .end button{flex:1;border-radius:10px}
 section h2{display:flex;align-items:center;gap:10px;font-size:22px;margin:28px 0 8px}
 section h2 button{font-size:15px}section h2 .sh{margin-left:auto}
 .tab{width:26px;height:18px;border-radius:5px 5px 0 0;background:var(--c)}
@@ -62,7 +66,8 @@ dialog label{display:block;font-weight:600;margin-bottom:12px}dialog input,dialo
 <div id="dock" hidden><div class="w"><div id="stage"></div><div class="nw"><div id="now"></div><button id="shn" class="ic" aria-label="Compartilhar o que está tocando"></button></div>
 <div class="ctl"><button id="prev">Anterior</button><button id="next">Próximo</button><a id="open" target="_blank" rel="noopener">Abrir</a><button id="close">Fechar</button></div></div></div>
 <main class="w"><div id="chips"></div>
-<div class="tools"><input id="q" type="search" placeholder="Buscar nos links" aria-label="Buscar nos links"><button id="shl">Compartilhar</button></div>
+<div class="tools"><input id="q" type="search" placeholder="Buscar nos links" aria-label="Buscar nos links"><button id="fb" aria-expanded="false" aria-controls="fp">Filtrar</button><button id="shl" class="sq" aria-label="Compartilhar a lista que está na tela"></button></div>
+<div id="fp" hidden></div>
 <div id="empty" hidden><h2 id="et"></h2><p id="ep"></p></div><div id="list"></div></main>
 <footer><div class="w">Os links ficam guardados só neste navegador. Faça backup de vez em quando.
 <div class="row"><button id="exp">Baixar backup</button><button id="imp">Restaurar backup</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></footer>
