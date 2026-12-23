@@ -39,6 +39,28 @@ function besides(text){
     if(k.length<4||seen.has(k)||/^(facebook|instagram|tiktok|threads|reddit|pinterest|x|link|video|reel|(veja|confira|olha|assista)( so)?( isso| isto| (est[ea]|ess[ea]|o|a) (video|reel|post|publicacao|foto|link))?( (no|do) (facebook|instagram|tiktok))?|(check out|watch|see) this( \w+)?( on \w+)?)$/.test(k))return false;
     seen.add(k);return true}).join("\n").slice(0,2000);
 }
+// Palavras que não dizem o assunto do link.
+const STOP=new Set(("a o as os um uma uns umas de do da dos das em no na nos nas por pelo pela pelos pelas para pra pro com sem sob sobre entre ate apos e ou mas que quem qual quais quando onde como porque se ja nao sim so mais menos muito muita muitos muitas tudo todo toda todos todas cada outro outra outros outras mesmo mesma ser sou era foi vai vou vem ter tem tinha esta estao isso isto esse essa esses essas este estes aquele aquela ele ela eles elas eu voce voces meu minha meus minhas seu sua seus suas nosso nossa lhe me te nos aqui ali la hoje ontem amanha agora ainda depois antes sempre nunca fazer faz fez pode dia ano vez "+
+"the an and or but of in on at to for from by with without is are was were be been it its this that these those you your we our they their he she his her my me not no yes how what why when where who which can will just all more most new one two out up down about into over than then so if as do does did get got has have had "+
+"video videos oficial official full hd shorts short reel reels clipe post foto link links canal channel parte part ep feat http https www com br html youtube facebook instagram tiktok spotify twitter").split(" "));
+const _wc=new Map();
+// Map de raiz -> palavra como está escrita, sem repetir dentro do mesmo link.
+function wordsOf(text){
+  let m=_wc.get(text);if(m)return m;m=new Map();
+  for(const w of String(text).replace(/https?:\S+/g," ").match(/[\p{L}\p{N}]+/gu)||[]){
+    let k=norm(w);if(k.length<3||/^\d+$/.test(k)||STOP.has(k))continue;
+    if(k.length>3&&k.endsWith("s")&&!k.endsWith("ss"))k=k.slice(0,-1);
+    if(!STOP.has(k)&&!m.has(k))m.set(k,w);
+  }
+  _wc.set(text,m);return m;
+}
+// As palavras que aparecem em mais links: [raiz, palavra, quantos links]
+function topWords(texts,max=14){
+  const c=new Map();
+  for(const t of texts)for(const [k,w] of wordsOf(t)){const o=c.get(k)||{n:0,f:{}};o.n++;o.f[w]=(o.f[w]||0)+1;c.set(k,o)}
+  return [...c].filter(([,o])=>o.n>1).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0])).slice(0,max)
+    .map(([k,o])=>{const w=Object.entries(o.f).sort((a,b)=>b[1]-a[1])[0][0];return[k,w===w.toUpperCase()&&w.length>4?w[0]+w.slice(1).toLowerCase():w,o.n]});
+}
 const headline=s=>{const l=s.split("\n")[0];return l.length>140?l.slice(0,138).replace(/\s+\S*$/,"")+"…":l};
 const SHARED=["Vídeos","Redes sociais"];
 function classify(url,title,learned={}){
@@ -89,4 +111,4 @@ function player(url,here="localhost"){
   if(h==="drive.google.com"&&(m=p.match(/\/file\/d\/([\w-]+)/)))return f(`https://drive.google.com/file/d/${m[1]}/preview`);
   return null;
 }
-if(typeof module!=="undefined")module.exports={besides,headline,extract,classify,guessTitle,player,ytId};
+if(typeof module!=="undefined")module.exports={wordsOf,topWords,besides,headline,extract,classify,guessTitle,player,ytId};

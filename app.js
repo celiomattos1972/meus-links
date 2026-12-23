@@ -2,7 +2,7 @@
 const $=i=>document.getElementById(i),KEY="meus-links-v1";
 const COL=["#d6336c","#1f8a4c","#7a3fd1","#d9580d","#0b7fab","#4a5d78","#b8860b","#2f55d4","#a3262a","#0a857a","#6a6f2a","#e02f2f","#b0379f","#7b6a82"];
 let S={links:[],learned:{},cats:[]},cat="Todos",cur=null,queue=[],undo=null,edit=null,ended=false;
-const clean=o=>({links:(Array.isArray(o?.links)?o.links:[]).filter(l=>l&&typeof l.u==="string"&&/^https?:\/\//i.test(l.u)).map(l=>({u:l.u,t:String(l.t||l.u),c:String(l.c||"Outros"),m:!!l.m,f:!!l.f,ok:!!l.ok,own:!!l.own,sk:!!l.sk,n:String(l.n||""),d:+l.d||0})),
+const clean=o=>({links:(Array.isArray(o?.links)?o.links:[]).filter(l=>l&&typeof l.u==="string"&&/^https?:\/\//i.test(l.u)).map(l=>({u:l.u,t:String(l.t||l.u),c:String(l.c||"Outros"),m:!!l.m,f:!!l.f,ok:!!l.ok&&!!(l.n||l.own),own:!!l.own,sk:!!l.sk,n:String(l.n||""),d:+l.d||0})),
   learned:Object.fromEntries(Object.entries(o?.learned||{}).map(([k,v])=>[k,String(v)])),cats:(Array.isArray(o?.cats)?o.cats:[]).map(String)});
 try{S=clean(JSON.parse(localStorage.getItem(KEY)||"{}"))}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{toast("Não consegui salvar neste navegador. Baixe um backup.")}};
@@ -24,24 +24,29 @@ const shBtn=(label,fn)=>{const b=el("button",{className:"ic sh",innerHTML:svg(SH
 // Links que ficaram só com o nome do site
 const bare=l=>!l.own&&!l.sk&&l.t===hostOf(l.u)&&!player(l.u)?.src.includes("youtube.com")&&(!canTitle(l.u)||l.ok);
 // Filtros: cada grupo tem uma escolha só, e eles se somam à categoria e à busca.
-const NOF={ver:"",quando:0,site:""};let F={...NOF},ord="novos";
+const NOF={ver:"",quando:0,site:""};let F={...NOF,pal:[]},ord="novos";
 try{ord=localStorage.getItem(KEY+"-ordem")||ord}catch{}
 const siteOf=l=>{const h=hostOf(l.u);return{"youtu.be":"youtube.com","fb.watch":"facebook.com","vm.tiktok.com":"tiktok.com"}[h]||h};
-const nf=()=>Object.keys(NOF).filter(k=>F[k]!==NOF[k]).length;
+const nf=()=>Object.keys(NOF).filter(k=>F[k]!==NOF[k]).length+F.pal.length;
+const txt=l=>l.t+"\n"+l.n;
 const midnight=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);return+d};
-const pass=l=>(!F.ver||(F.ver==="fav"?l.f:F.ver==="toca"?!!player(l.u):!player(l.u)))&&(!F.quando||l.d>=midnight(F.quando-1))&&(!F.site||siteOf(l)===F.site);
+const pass=l=>(!F.ver||(F.ver==="fav"?l.f:F.ver==="toca"?!!player(l.u):!player(l.u)))&&(!F.quando||l.d>=midnight(F.quando-1))&&(!F.site||siteOf(l)===F.site)&&F.pal.every(k=>wordsOf(txt(l)).has(k));
 const sorted=a=>ord==="novos"?a:ord==="antigos"?[...a].reverse():[...a].sort((x,y)=>x.t.localeCompare(y.t,"pt",{sensitivity:"base",numeric:true}));
 function panel(){
   const pill=(t,on,fn)=>{const b=el("button",{type:"button",textContent:t,onclick:()=>{fn();draw()}});b.setAttribute("aria-pressed",on);return b};
   const grp=(name,k,o)=>[el("p",{textContent:name}),el("div",{},...o.map(([v,t])=>pill(t,F[k]===v,()=>F[k]=v)))];
   const h={};S.links.forEach(l=>{const x=siteOf(l);h[x]=(h[x]||0)+1});
   const top=Object.entries(h).sort((a,b)=>b[1]-a[1]).slice(0,8);if(F.site&&!top.some(x=>x[0]===F.site))top.push([F.site,h[F.site]||0]);
+  // Conta só no que está na tela, então cada palavra escolhida leva às que combinam com ela
+  const now=shown(),W=topWords(now.map(txt),14+F.pal.length),all=topWords(S.links.map(txt),1e4),name=k=>(all.find(x=>x[0]===k)||[k,k])[1];
+  const pw=[...F.pal.map(k=>pill(name(k)+" ×",true,()=>F.pal=F.pal.filter(x=>x!==k))),...W.filter(x=>!F.pal.includes(x[0])).slice(0,14).map(([k,w,n])=>pill(w+" "+n,false,()=>F.pal=[...F.pal,k]))];
   $("fp").replaceChildren(
+    el("p",{textContent:"Palavras que mais aparecem"}),el("div",{},...(pw.length?pw:["Aparecem aqui quando uma palavra se repetir em dois links ou mais."])),
     ...grp("Mostrar","ver",[["","Todos"],["fav","Favoritos"],["toca","Tocam aqui"],["abre","Abrem no site"]]),
     ...grp("Guardado","quando",[[0,"Qualquer dia"],[1,"Hoje"],[7,"Últimos 7 dias"],[30,"Últimos 30 dias"]]),
     ...grp("Site","site",[["","Todos"],...top.map(([x,n])=>[x,`${x} ${n}`])]),
     el("p",{textContent:"Ordem"}),el("div",{},...[["novos","Mais novos"],["antigos","Mais antigos"],["az","A a Z"]].map(([v,t])=>pill(t,ord===v,()=>{ord=v;try{localStorage.setItem(KEY+"-ordem",v)}catch{}}))),
-    el("div",{className:"end"},el("button",{type:"button",textContent:"Limpar",disabled:!nf(),onclick:()=>{F={...NOF};draw()}}),el("button",{type:"button",className:"pri",textContent:"Ver "+(shown().length===1?"1 link":shown().length+" links"),onclick:()=>$("fb").click()})));
+    el("div",{className:"end"},el("button",{type:"button",textContent:"Limpar",disabled:!nf(),onclick:()=>{F={...NOF,pal:[]};draw()}}),el("button",{type:"button",className:"pri",textContent:"Ver "+(shown().length===1?"1 link":shown().length+" links"),onclick:()=>$("fb").click()})));
 }
 const shown=()=>{const q=norm($("q").value.trim());return sorted(S.links).filter(l=>pass(l)&&(cat==="Todos"||(cat==="Favoritos"?l.f:l.c===cat))&&(!q||norm(l.t+" "+l.u+" "+l.c+" "+l.n).includes(q)))};
 function draw(){
@@ -97,7 +102,7 @@ function addText(txt){
   const us=extract(txt);if(!us.length){toast("Não achei nenhum link nesse texto.");return false}
   const extra=us.length===1?besides(txt):"";
   const have=new Set(S.links.map(l=>l.u)),nw=us.filter(u=>!have.has(u)).map((u,i)=>{const t=extra?headline(extra):guessTitle(u);return{u,t,c:classify(u,extra||t,S.learned),m:false,f:false,ok:false,own:false,sk:false,n:extra,d:Date.now()-i}});
-  S.links.unshift(...nw);save();cat="Todos";F={...NOF};$("q").value="";draw();titles();
+  S.links.unshift(...nw);save();cat="Todos";F={...NOF,pal:[]};$("q").value="";draw();titles();
   const r=us.length-nw.length,pl=(n,a,b)=>n+" "+(n===1?a:b);
   toast((nw.length?pl(nw.length,"link guardado","links guardados"):"Nenhum link novo")+(r?`, ${pl(r,"já estava","já estavam")} na lista`:""),nw.length?()=>{S.links=S.links.filter(l=>!nw.includes(l));if(nw.includes(cur))stop();save();draw()}:null);
   const b=nw.filter(bare);if(b.length&&b.length<=3)ask(b);
@@ -121,8 +126,8 @@ let busy=false;async function titles(){
   if(busy)return;busy=true;
   for(const l of S.links.filter(l=>!l.ok&&!l.own&&canTitle(l.u))){
     try{const r=await fetch("https://noembed.com/embed?url="+encodeURIComponent(ytId(l.u)?"https://www.youtube.com/watch?v="+ytId(l.u):l.u),{signal:AbortSignal.timeout(8000)}),j=await r.json();
-      l.ok=true;if(j.title&&!l.own){l.t=String(j.title);if(!l.m)l.c=classify(l.u,l.t+" "+(j.author_name||""),S.learned);if(l===cur)$("now").textContent=l.t}
-      save();draw()}catch{}
+      l.ok=true;if(j.title&&!l.own){l.t=String(j.title);l.n=[l.t,j.author_name,l.n].filter(Boolean).join("\n");if(!l.m)l.c=classify(l.u,l.t+" "+(j.author_name||""),S.learned);if(l===cur)$("now").textContent=l.t}
+      l.n=l.n||l.t;      save();draw()}catch{}
   }busy=false;if(S.links.some(l=>!l.ok&&!l.own&&canTitle(l.u))&&navigator.onLine)setTimeout(titles,60000);
 }
 $("add").onclick=()=>{if(addText($("box").value))$("box").value=""};
